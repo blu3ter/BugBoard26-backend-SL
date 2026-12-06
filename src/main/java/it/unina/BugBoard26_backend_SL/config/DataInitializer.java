@@ -5,8 +5,9 @@ import it.unina.BugBoard26_backend_SL.entity.User;
 import it.unina.BugBoard26_backend_SL.entity.enums.Role;
 import it.unina.BugBoard26_backend_SL.repository.TagRepository;
 import it.unina.BugBoard26_backend_SL.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -21,31 +22,38 @@ import java.util.List;
  */
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final TagRepository tagRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private TagRepository tagRepository;
+    @Value("${app.seed.admin-password:}")
+    private String adminPassword;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Value("${app.seed.dev-password:}")
+    private String devPassword;
 
     @Override
-    public void run(String... args) throws Exception {
+    public void run(String... args) {
         seedUsers();
         seedTags();
     }
 
     private void seedUsers() {
         if (userRepository.count() == 0) {
+            if (adminPassword.isBlank() || devPassword.isBlank()) {
+                log.warn("Password di seed non configurate (app.seed.admin-password / app.seed.dev-password): inizializzazione utenti saltata.");
+                return;
+            }
+
             log.info("Database utenti vuoto: inizializzazione utenti predefiniti in corso...");
 
             // 1. Account Amministratore
             User admin = User.builder()
                     .email("admin@bugboard26.it")
-                    .password(passwordEncoder.encode("admin"))
+                    .password(passwordEncoder.encode(adminPassword))
                     .firstName("Admin")
                     .lastName("BugBoard")
                     .role(Role.ADMIN)
@@ -54,14 +62,14 @@ public class DataInitializer implements CommandLineRunner {
             // 2. Account Sviluppatore / Membro del team
             User dev = User.builder()
                     .email("dev@bugboard26.it")
-                    .password(passwordEncoder.encode("dev123"))
+                    .password(passwordEncoder.encode(devPassword))
                     .firstName("Mario")
                     .lastName("Rossi")
                     .role(Role.USER)
                     .build();
 
             userRepository.saveAll(Arrays.asList(admin, dev));
-            log.info("Utenti inizializzati con successo: admin@bugboard26.it (pwd: admin), dev@bugboard26.it (pwd: dev123)");
+            log.info("Utenti inizializzati con successo: admin@bugboard26.it, dev@bugboard26.it");
         }
     }
 
